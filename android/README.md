@@ -66,7 +66,7 @@ The URL is used for the "Open console" button and for opening tracking links wit
 
 ### Release signing
 
-Without a keystore, release builds are signed with the debug key so they still install. The Pages deploy caches that key so each published APK updates the previous one; the separate Android CI workflow does not, so its artifacts can't update each other (uninstall first). To sign properly, add these repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+Without release-key secrets, the Pages deploy creates a CI signing key once (`~/geotracker-ci.jks`) and keeps it in the Actions cache, so each published APK updates the previous one. The weekly `keep-signing-key.yml` workflow stops that cache from expiring. Local builds and the separate Android CI workflow use the debug key, so their APKs can't update the published app (uninstall first). To sign properly, add these repository secrets: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 
 ### Live test
 

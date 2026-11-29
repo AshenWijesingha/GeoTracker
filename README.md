@@ -237,7 +237,7 @@ All of these settings live in `TRACKING_CONFIG` in `src/lib/geo.ts`:
    keytool -genkeypair -v -keystore release.jks -alias geotracker -keyalg RSA -keysize 2048 -validity 10000
    base64 -w0 release.jks   # value for ANDROID_KEYSTORE_BASE64
    ```
-   Without these secrets, deploys reuse one cached key, which works until that cache is cleared.
+   Without these secrets, the deploy creates its own signing key once and keeps it in the Actions cache. A weekly `keep-signing-key.yml` job stops the cache from expiring. If the cache is ever lost, a new key is made and phones must reinstall the app once.
 
 ### Hosting
 

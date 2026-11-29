@@ -51,14 +51,27 @@ jobs:
           java-version: 17
           cache: gradle
 
-      # Without a release keystore, keep one debug key across deploys so a new
-      # APK can be installed over the previous one.
-      - name: Restore signing key
+      # Without release-key secrets, sign with one CI key that is created once
+      # and kept in the Actions cache, so each published APK can update the
+      # previous one. (keep-signing-key.yml stops the cache from expiring.)
+      - name: Restore CI signing key
         if: env.HAS_KEYSTORE != 'true'
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: geotracker-android-debug-keystore
+          path: ~/geotracker-ci.jks
+          key: geotracker-android-ci-keystore-v2
+
+      - name: Create CI signing key if missing
+        if: env.HAS_KEYSTORE != 'true'
+        run: |
+          ks="$HOME/geotracker-ci.jks"
+          if [ ! -f "$ks" ]; then
+            echo "No cached signing key: creating a new one."
+            keytool -genkeypair -keystore "$ks" -storepass geotracker-ci -keypass geotracker-ci \
+              -alias geotracker -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GeoTracker CI" -noprompt
+          fi
+          keytool -list -v -keystore "$ks" -storepass geotracker-ci | grep -m1 "SHA256:"
+          echo "ANDROID_KEYSTORE_FILE=$ks" >> "$GITHUB_ENV"
 
       - name: Decode release keystore
         if: env.HAS_KEYSTORE == 'true'
@@ -71,9 +84,10 @@ jobs:
       - name: Build Android APK
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # Fall back to the CI key's (non-secret) password and alias.
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'geotracker-ci' }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'geotracker' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'geotracker-ci' }}
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           repo="${GITHUB_REPOSITORY#*/}"
