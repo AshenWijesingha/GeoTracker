@@ -1,0 +1,32 @@
+name: Keep Android signing key
+
+# GitHub deletes caches that haven't been used for 7 days. The deploy workflow
+# signs the APK with a key kept in the cache (when no release-key secrets are
+# set), so restore it weekly to keep it alive between deploys.
+
+on:
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore CI signing key
+        id: key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/geotracker-ci.jks
+          key: geotracker-android-ci-keystore-v2
+
+      - name: Report
+        run: |
+          if [ "${{ steps.key.outputs.cache-hit }}" = "true" ]; then
+            echo "Signing key found and kept."
+          else
+            echo "::warning::No cached signing key. The next deploy creates a new one, and phones with the app must reinstall once. Add release-key secrets to avoid this (see README)."
+          fi
